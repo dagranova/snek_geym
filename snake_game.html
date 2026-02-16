@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Viewport meta for proper scaling on mobile -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snake Game - Enhanced ASCII Edition</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background-color: #000;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            margin: 0;
+            padding: 10px;
+            min-height: 100vh;
+        }
+
+        #container {
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            gap: 20px;
+            max-width: 1400px;
+            width: 100%;
+        }
+
+        /* Mobile layout: stack columns vertically */
+        @media (max-width: 900px) {
+            #container {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+            .sidebar {
+                order: 2; /* put sidebars after game area */
+            }
+            #gameArea {
+                order: 1;
+            }
+        }
+
+        #gameArea {
+            text-align: center;
+            background: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 0 30px rgba(0,255,0,0.2);
+        }
+
+        #score {
+            font-size: 24px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px currentColor;
+            animation: scorePulse 2s infinite;
+        }
+
+        #game {
+            font-family: 'Courier New', monospace;
+            font-size: 20px;
+            line-height: 1.2;
+            white-space: pre;
+            margin: 20px auto;
+            display: inline-block;
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: inset 0 0 20px rgba(0,255,0,0.1);
+            transition: transform 0.1s ease;
+            max-width: 100%;
+            overflow-x: auto; /* allow horizontal scroll if board too wide */
+        }
+
+        /* Fix: each cell has fixed width to prevent border shifting */
+        #game span {
+            display: inline-block;
+            width: 1.2em;
+            text-align: center;
+        }
+
+        /* Adjust font size on smaller screens */
+        @media (max-width: 600px) {
+            #game {
+                font-size: 16px;
+                padding: 10px;
+            }
+            #score {
+                font-size: 18px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            #game {
+                font-size: 12px;
+            }
+        }
+
+        #controls {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #888;
+        }
+
+        .sidebar {
+            background: rgba(20,20,20,0.9);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(5px);
+            border: 1px solid #333;
+            animation: slideIn 0.5s ease;
+        }
+
+        .sidebar h3 {
+            color: #0f0;
+            margin-top: 0;
+            text-align: center;
+            font-size: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .section {
+            margin-bottom: 25px;
+            padding: 15px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            border-left: 3px solid #0f0;
+        }
+
+        .section h4 {
+            margin: 0 0 15px 0;
+            color: #0f0;
+            font-size: 16px;
+        }
+
+        label {
+            display: block;
+            margin: 10px 0;
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        select, input[type="range"], input[type="color"] {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        select:hover, input[type="range"]:hover {
+            border-color: #0f0;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(45deg, #0a0, #0f0);
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px 0;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0,255,0,0.5);
+        }
+
+        #highScores {
+            text-align: center;
+            font-size: 18px;
+        }
+
+        #highScores div {
+            margin: 5px 0;
+            padding: 5px;
+            background: rgba(0,255,0,0.1);
+            border-radius: 3px;
+        }
+
+        /* Mobile controls: hidden by default, shown via media query or JS */
+        #mobileControls {
+            display: none;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            #mobileControls {
+                display: block !important;
+            }
+        }
+
+        #mobileControls button {
+            width: 60px;
+            height: 60px;
+            margin: 5px;
+            font-size: 24px;
+            background: #333;
+            color: #0f0;
+            border: 2px solid #0f0;
+            border-radius: 10px;
+        }
+
+        #mobileControls button:active {
+            transform: scale(0.95);
+            background: #0f0;
+            color: #000;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes scorePulse {
+            0%, 100% { text-shadow: 0 0 10px #0f0; }
+            50% { text-shadow: 0 0 20px #0f0, 0 0 30px #0f0; }
+        }
+
+        .snake-head { animation: glow 1s infinite; font-weight: bold; }
+        .food { animation: pulse 0.5s infinite; }
+        .trail { opacity: 0.3; }
+
+        @keyframes pulse {
+            0%,100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        @keyframes glow {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #0f0; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0a0; }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <!-- Left Sidebar - Customizations -->
+        <div class="sidebar">
+            <h3>🎮 CUSTOMIZATIONS</h3>
+            <div class="section">
+                <h4>Game Settings</h4>
+                <label>Game Mode:
+                    <select id="gameMode">
+                        <option value="classic">Classic (walls)</option>
+                        <option value="infinite">Wrap (no walls)</option>
+                        <option value="survival">Multiplier (self-hit penalty)</option>
+                        <option value="time">Time Trial</option>
+                    </select>
+                </label>
+                <label>Speed:
+                    <input type="range" id="speed" min="50" max="300" value="200">
+                </label>
+                <label>Board Size:
+                    <input type="range" id="boardSize" min="10" max="30" value="20">
+                </label>
+            </div>
+            <div class="section">
+                <h4>Visual Themes</h4>
+                <label>ASCII Theme:
+                    <select id="asciiTheme">
+                        <option value="classic">Classic</option>
+                        <option value="retro">Retro</option>
+                        <option value="modern">Modern</option>
+                        <option value="neon">Neon</option>
+                        <option value="matrix">Matrix</option>
+                        <option value="fantasy">Fantasy</option>
+                        <option value="block">Block</option>
+                        <option value="pixel">Pixel</option>
+                        <option value="liquid">Liquid</option>
+                        <option value="fire">Fire</option>
+                    </select>
+                </label>
+                <label>Map Pattern:
+                    <select id="mapPattern">
+                        <option value="solid">Solid</option>
+                        <option value="checkerboard">Checkerboard</option>
+                        <option value="stripes">Stripes</option>
+                        <option value="gradient">Gradient</option>
+                    </select>
+                </label>
+            </div>
+            <div class="section">
+                <h4>Snake Style</h4>
+                <label>Snake Color:
+                    <select id="snakeColor">
+                        <option value="green">Green</option>
+                        <option value="#00ff00">Neon Green</option>
+                        <option value="#00ffff">Cyan</option>
+                        <option value="#ff00ff">Magenta</option>
+                        <option value="#ffff00">Yellow</option>
+                        <option value="#ff6600">Orange</option>
+                        <option value="rainbow">Rainbow</option>
+                    </select>
+                </label>
+                <label>Head Style:
+                    <select id="headStyle">
+                        <option value="arrow">Arrow (^v< >)</option>
+                        <option value="circle">Circle (O)</option>
+                        <option value="square">Square [ ]</option>
+                        <option value="diamond">Diamond (♦)</option>
+                    </select>
+                </label>
+                <label>Body Style:
+                    <select id="bodyStyle">
+                        <option value="o">o</option>
+                        <option value="x">x</option>
+                        <option value="•">•</option>
+                        <option value="█">█</option>
+                        <option value="▓">▓</option>
+                    </select>
+                </label>
+            </div>
+            <div class="section">
+                <h4>Environment</h4>
+                <label>Orb Style:
+                    <select id="orbStyle">
+                        <option value="*">*</option>
+                        <option value="@">@</option>
+                        <option value="♦">♦</option>
+                        <option value="●">●</option>
+                        <option value="★">★</option>
+                        <option value="⬟">⬟</option>
+                        <option value="⚡">⚡</option>
+                    </select>
+                </label>
+                <label>Border Style:
+                    <select id="borderStyle">
+                        <option value="#">#</option>
+                        <option value="█">█</option>
+                        <option value="▓">▓</option>
+                        <option value="▒">▒</option>
+                        <option value="═">═</option>
+                    </select>
+                </label>
+                <label>Border Color:
+                    <input type="color" id="borderColor" value="#0000ff">
+                </label>
+                <label>Background:
+                    <input type="color" id="mapColor" value="#000000">
+                </label>
+            </div>
+        </div>
+
+        <!-- Center - Game Area -->
+        <div id="gameArea">
+            <div id="score">Score: 0 | High Score: 0 <span id="pauseIndicator" style="color: yellow; display: none;"> (PAUSED)</span></div>
+            <div id="game"></div>
+            <div id="controls">
+                ⬆️⬇️⬅️➡️ or WASD | ESC: pause | R: restart | 1-4: modes | T: theme | M: pattern
+            </div>
+            <!-- Mobile controls (hidden on desktop) -->
+            <div id="mobileControls">
+                <button id="upBtn">↑</button><br>
+                <button id="leftBtn">←</button>
+                <button id="downBtn">↓</button>
+                <button id="rightBtn">→</button><br>
+                <button id="restartBtn">Restart</button>
+            </div>
+        </div>
+
+        <!-- Right Sidebar - Stats and High Scores -->
+        <div class="sidebar">
+            <h3>📊 STATISTICS</h3>
+            <div class="section">
+                <h4>Current Game</h4>
+                <label>Length: <span id="snakeLength">1</span></label>
+                <label>Mode: <span id="currentMode">Classic</span></label>
+            </div>
+            <div class="section">
+                <h4>🏆 HIGH SCORES</h4>
+                <div id="highScores"></div>
+            </div>
+            <button id="resetHighScores">Reset High Scores</button>
+            <button id="quickRestart" style="background: linear-gradient(45deg, #00f, #0ff);">Quick Restart</button>
+        </div>
+    </div>
+
+    <script src="snake_game.js"></script>
+</body>
+</html>
